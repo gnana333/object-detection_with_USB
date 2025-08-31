@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Object Detection Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <style>
+        .camera-placeholder {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .status-indicator {
+            transition: all 0.3s ease;
+        }
+        .object-card {
+            transition: transform 0.2s ease;
+        }
+        .object-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-6">
+                <div class="flex items-center">
+                    <i data-feather="eye" class="w-8 h-8 text-blue-600 mr-3"></i>
+                    <h1 class="text-3xl font-bold text-gray-900">IoT Object Detection System</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <i data-feather="wifi" class="w-5 h-5 text-green-500"></i>
+                        <span class="text-sm text-gray-600">ESP32 Connected</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <i data-feather="camera" class="w-5 h-5 text-blue-500"></i>
+                        <span class="text-sm text-gray-600">USB Camera</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Camera Feed Section -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                    <div class="bg-gray-800 px-6 py-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-semibold text-white">Live Camera Feed</h2>
+                            <div class="flex items-center space-x-3">
+                                <div id="cameraStatus" class="flex items-center space-x-2">
+                                    <div id="statusDot" class="w-3 h-3 rounded-full bg-red-500"></div>
+                                    <span id="statusText" class="text-sm text-gray-300">Inactive</span>
+                                </div>
+                                <button id="speakBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200">
+                                    <i data-feather="volume-2" class="w-4 h-4 inline mr-2"></i>
+                                    Speak Objects
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <img id="cameraFeed" src="/video_feed" alt="Camera Feed" class="w-full h-96 object-cover">
+                        <div id="cameraOverlay" class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-50 hidden">
+                            <div class="text-center text-white">
+                                <i data-feather="camera-off" class="w-16 h-16 mx-auto mb-4"></i>
+                                <p class="text-xl font-semibold">Camera Inactive</p>
+                                <p class="text-gray-300">No obstacle detected</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Control Panel -->
+            <div class="space-y-6">
+                <!-- Distance Status -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900">Distance Sensor</h3>
+                        <i data-feather="ruler" class="w-5 h-5 text-blue-500"></i>
+                    </div>
+                    <div class="text-center">
+                        <div id="distanceValue" class="text-4xl font-bold text-blue-600 mb-2">0</div>
+                        <div class="text-sm text-gray-600">centimeters</div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-600">Status:</span>
+                            <span id="distanceStatus" class="font-medium text-green-600">Path Clear</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detected Objects -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900">Detected Objects</h3>
+                        <i data-feather="target" class="w-5 h-5 text-green-500"></i>
+                    </div>
+                    <div id="objectsList" class="space-y-3">
+                        <div class="text-center text-gray-500 py-8">
+                            <i data-feather="eye-off" class="w-8 h-8 mx-auto mb-2"></i>
+                            <p>No objects detected</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Info -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900">System Info</h3>
+                        <i data-feather="info" class="w-5 h-5 text-gray-500"></i>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">YOLOv5 Model:</span>
+                            <span class="font-medium text-green-600">Loaded</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Camera:</span>
+                            <span id="cameraInfo" class="font-medium text-red-600">Inactive</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">ESP32:</span>
+                            <span class="font-medium text-green-600">Connected</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voice Output Section -->
+        <div class="mt-8 bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Voice Output</h3>
+                <i data-feather="volume-2" class="w-5 h-5 text-blue-500"></i>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Current Speech Text:</label>
+                    <div id="speechText" class="bg-gray-50 border border-gray-300 rounded-lg p-3 text-gray-600">
+                        No objects detected yet
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Voice Controls:</label>
+                    <div class="space-y-2">
+                        <button id="autoSpeakBtn" class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200">
+                            <i data-feather="play" class="w-4 h-4 inline mr-2"></i>
+                            Auto-Speak (On)
+                        </button>
+                        <button id="testVoiceBtn" class="w-full bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200">
+                            <i data-feather="volume-1" class="w-4 h-4 inline mr-2"></i>
+                            Test Voice
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="text-gray-400">IoT Object Detection System using ESP32, YOLOv5, and Flask</p>
+            <p class="text-sm text-gray-500 mt-2">Real-time obstacle detection with computer vision and voice feedback</p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Feather icons
+        feather.replace();
+
+        // Global variables
+        let autoSpeak = true;
+        let statusUpdateInterval;
+
+        // DOM elements
+        const cameraStatus = document.getElementById('cameraStatus');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const distanceValue = document.getElementById('distanceValue');
+        const distanceStatus = document.getElementById('distanceStatus');
+        const objectsList = document.getElementById('objectsList');
+        const cameraInfo = document.getElementById('cameraInfo');
+        const speechText = document.getElementById('speechText');
+        const speakBtn = document.getElementById('speakBtn');
+        const autoSpeakBtn = document.getElementById('autoSpeakBtn');
+        const testVoiceBtn = document.getElementById('testVoiceBtn');
+
+        // Update status every second
+        function startStatusUpdates() {
+            statusUpdateInterval = setInterval(updateStatus, 1000);
+        }
+
+        // Update system status
+        async function updateStatus() {
+            try {
+                const response = await fetch('/status');
+                const data = await response.json();
+                
+                updateDistanceDisplay(data.distance);
+                updateCameraStatus(data.camera_active);
+                updateObjectsList(data.detected_objects);
+                
+                // Auto-speak if enabled and objects detected
+                if (autoSpeak && data.detected_objects.length > 0) {
+                    triggerVoiceOutput();
+                }
+            } catch (error) {
+                console.error('Error updating status:', error);
+            }
+        }
+
+        // Update distance display
+        function updateDistanceDisplay(distance) {
+            distanceValue.textContent = distance.toFixed(1);
+            
+            if (distance < 50 && distance > 0) {
+                distanceStatus.textContent = 'Obstacle Detected!';
+                distanceStatus.className = 'font-medium text-red-600';
+            } else {
+                distanceStatus.textContent = 'Path Clear';
+                distanceStatus.className = 'font-medium text-green-600';
+            }
+        }
+
+        // Update camera status
+        function updateCameraStatus(active) {
+            if (active) {
+                statusDot.className = 'w-3 h-3 rounded-full bg-green-500';
+                statusText.textContent = 'Active';
+                cameraInfo.textContent = 'Active';
+                cameraInfo.className = 'font-medium text-green-600';
+            } else {
+                statusDot.className = 'w-3 h-3 rounded-full bg-red-500';
+                statusText.textContent = 'Inactive';
+                cameraInfo.textContent = 'Inactive';
+                cameraInfo.className = 'font-medium text-red-600';
+            }
+        }
+
+        // Update objects list
+        function updateObjectsList(objects) {
+            if (objects.length === 0) {
+                objectsList.innerHTML = `
+                    <div class="text-center text-gray-500 py-8">
+                        <i data-feather="eye-off" class="w-8 h-8 mx-auto mb-2"></i>
+                        <p>No objects detected</p>
+                    </div>
+                `;
+                speechText.textContent = 'No objects detected yet';
+            } else {
+                objectsList.innerHTML = objects.map(obj => `
+                    <div class="object-card bg-gray-50 border border-gray-200 rounded-lg p-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h4 class="font-medium text-gray-900">${obj.label}</h4>
+                                <p class="text-sm text-gray-600">Confidence: ${(obj.confidence * 100).toFixed(1)}%</p>
+                            </div>
+                            <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // Update speech text
+                const objectNames = [...new Set(objects.map(obj => obj.label))];
+                if (objectNames.length === 1) {
+                    speechText.textContent = `Detected ${objectNames[0]}`;
+                } else {
+                    speechText.textContent = `Detected ${objectNames.slice(0, -1).join(', ')} and ${objectNames.slice(-1)}`;
+                }
+                
+                feather.replace();
+            }
+        }
+
+        // Trigger voice output
+        async function triggerVoiceOutput() {
+            try {
+                const response = await fetch('/speak', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    console.log('Voice output triggered:', data.speech_text);
+                }
+            } catch (error) {
+                console.error('Error triggering voice output:', error);
+            }
+        }
+
+        // Event listeners
+        speakBtn.addEventListener('click', triggerVoiceOutput);
+
+        autoSpeakBtn.addEventListener('click', () => {
+            autoSpeak = !autoSpeak;
+            autoSpeakBtn.innerHTML = autoSpeak ? 
+                '<i data-feather="play" class="w-4 h-4 inline mr-2"></i>Auto-Speak (On)' :
+                '<i data-feather="pause" class="w-4 h-4 inline mr-2"></i>Auto-Speak (Off)';
+            autoSpeakBtn.className = autoSpeak ? 
+                'w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200' :
+                'w-full bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200';
+            feather.replace();
+        });
+
+        testVoiceBtn.addEventListener('click', () => {
+            speechText.textContent = 'Testing voice output...';
+            setTimeout(() => {
+                speechText.textContent = 'Voice test completed!';
+            }, 2000);
+        });
+
+        // Start the system
+        document.addEventListener('DOMContentLoaded', () => {
+            startStatusUpdates();
+            console.log('IoT Object Detection Dashboard loaded successfully!');
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (statusUpdateInterval) {
+                clearInterval(statusUpdateInterval);
+            }
+        });
+    </script>
+</body>
+</html>
